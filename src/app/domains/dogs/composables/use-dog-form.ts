@@ -1,29 +1,37 @@
-import { CreateDogUseCase } from "@/core/domains/dogs/usecases/create-dog.usecase"
-import { useDogsStore } from "../stores/dogs.store"
-import { InMemoryDogRepository } from "@/core/domains/dogs/repository/dogs.repository"
+/**
+ * Dog Form Composable
+ *
+ * Responsibilities:
+ * - Form state management (errors)
+ * - Calling the service layer
+ * - Handling error presentation
+ *
+ * NOT responsible for:
+ * - Business logic (delegated to use cases)
+ * - Direct repository access
+ * - Global state management (store should be updated elsewhere)
+ */
+
+import { getDogService } from "../services/dog.service"
 import { DogAlreadyExistsError, DogValidationError } from "@/core/domains/dogs/validation/dogs.errors"
 import { reactive } from "vue"
 import type { CreateDogInput } from "@/core/domains/dogs/validation/dogs.schema"
-
-const createDogUseCase = new CreateDogUseCase(new InMemoryDogRepository())
+import type { Dog } from "@/core/domains/dogs/entity/dogs.entity"
 
 export const useDogForm = () => {
-  const store = useDogsStore()
+  const dogService = getDogService()
   const errors = reactive<Partial<Record<keyof CreateDogInput, string>>>({})
 
   const resetErrors = () => {
     Object.keys(errors).forEach(key => delete errors[key as keyof CreateDogInput])
   }
 
-  // TODO: type moi ça bien fdp
-  const create = async (dog: any) => {
+  const create = async (dog: CreateDogInput): Promise<Dog | null> => {
     try {
       resetErrors()
-      await createDogUseCase.execute(dog)
-      store.dogs.push(dog)
+      const createdDog = await dogService.createDog(dog)
+      return createdDog
     } catch (err: any) {
-      console.log(err)
-      console.log("issues", err.issues)
       if (err instanceof DogValidationError) {
         err.issues.forEach(({ path, message }) => {
           errors[path as keyof CreateDogInput] = message
@@ -31,9 +39,9 @@ export const useDogForm = () => {
       } else if (err instanceof DogAlreadyExistsError) {
         errors.name = err.issues[0].message
       } else {
-        // errorMessages.value.push("Une erreur inconnue est survenue")
-        console.error(err)
+        console.error("Unknown error while creating dog:", err)
       }
+      return null
     }
   }
 

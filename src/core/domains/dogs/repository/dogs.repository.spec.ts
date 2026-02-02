@@ -1,135 +1,114 @@
-import { describe, expect, test, vi, beforeEach } from "vitest"
+import { describe, expect, test, beforeEach } from "vitest"
 import { InMemoryDogRepository } from "./dogs.repository"
-import { supabase } from "@/lib/supabase/supabaseClient"
-import type { Dog } from "../entity/dogs.entity"
 import type { CreateDogInput } from "../validation/dogs.schema"
 import { createDogFixture } from "../fixtures/dogs.entity.fixture"
-import { DOG_BREEDS_VALUES, DOG_GENDERS_VALUES } from "../entity/dogs.constants"
-
-vi.mock("@/lib/supabase/supabaseClient", () => ({
-  supabase: {
-    from: vi.fn(() => ({
-      insert: vi.fn(),
-      select: vi.fn(),
-      eq: vi.fn(),
-      ilike: vi.fn(),
-    })),
-  },
-}))
 
 describe("InMemoryDogRepository", () => {
   let repository: InMemoryDogRepository
 
   beforeEach(() => {
     repository = new InMemoryDogRepository()
-    vi.clearAllMocks()
   })
 
   describe("save", () => {
-    test("should save a new dog and return it", async () => {
-      const fakeGeneratedId = "123e4567-e89b-12d3-a456-426614174000"
+    test("should save a new dog and return it with generated ID", async () => {
       const input: CreateDogInput = createDogFixture
 
-      const newDog: Dog = {
-        ...input,
-        id: fakeGeneratedId,
-        breed: input.breed as Dog["breed"],
-        gender: input.gender as Dog["gender"],
-        birthdate: input.birthdate ? new Date(input.birthdate) : null,
-      }
+      const result = await repository.save(input)
 
-      vi.spyOn(global.crypto, "randomUUID").mockReturnValue(fakeGeneratedId)
-      vi.mocked(supabase.from).mockReturnValue({
-        insert: vi.fn().mockResolvedValue({}),
-      } as any)
+      expect(result).toMatchObject({
+        name: input.name,
+        breed: input.breed,
+        gender: input.gender,
+        photoUrl: input.photoUrl,
+      })
+      expect(result.id).toBeDefined()
+      expect(typeof result.id).toBe("string")
+    })
+
+    test("should store the dog in memory", async () => {
+      const input: CreateDogInput = createDogFixture
 
       await repository.save(input)
+      const allDogs = await repository.getAll()
 
-      expect(supabase.from).toHaveBeenCalledWith("Dogs")
-      expect(supabase.from("Dogs").insert).toHaveBeenCalledWith(newDog)
+      expect(allDogs).toHaveLength(1)
+      expect(allDogs[0].name).toBe(input.name)
     })
   })
 
   describe("getAll", () => {
-    test("should return all dogs", async () => {
-      const mockDogs: Dog[] = [
-        { id: "1", name: "Buddy", photoUrl: null, breed: DOG_BREEDS_VALUES[0], gender: DOG_GENDERS_VALUES[0], birthdate: new Date("2021-01-01") },
-        { id: "2", name: "Lucy", photoUrl: null, breed: DOG_BREEDS_VALUES[1], gender: DOG_GENDERS_VALUES[1], birthdate: new Date("2020-05-05") },
-      ]
+    test("should return empty array when no dogs", async () => {
+      const result = await repository.getAll()
+      expect(result).toEqual([])
+    })
 
-      vi.mocked(supabase.from).mockReturnValue({
-        select: vi.fn().mockResolvedValue({ data: mockDogs }),
-      } as any)
+    test("should return all saved dogs", async () => {
+      const input1: CreateDogInput = { ...createDogFixture, name: "Buddy" }
+      const input2: CreateDogInput = { ...createDogFixture, name: "Lucy" }
+
+      await repository.save(input1)
+      await repository.save(input2)
 
       const result = await repository.getAll()
 
-      expect(result).toEqual(mockDogs)
-      expect(supabase.from).toHaveBeenCalledWith("Dogs")
-      expect(supabase.from("Dogs").select).toHaveBeenCalledWith("*")
+      expect(result).toHaveLength(2)
+      expect(result.map(d => d.name)).toContain("Buddy")
+      expect(result.map(d => d.name)).toContain("Lucy")
     })
   })
 
   describe("getById", () => {
     test("should return a dog by ID", async () => {
-      const mockDog: Dog = { id: "1", name: "Buddy", photoUrl: null, breed: DOG_BREEDS_VALUES[0], gender: DOG_GENDERS_VALUES[1], birthdate: new Date("2021-01-01") }
+      const input: CreateDogInput = createDogFixture
+      const savedDog = await repository.save(input)
 
-      vi.mocked(supabase.from).mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue({ data: mockDog }),
-          }),
-        }),
-      } as any)
+      const result = await repository.getById(savedDog.id)
 
-      const result = await repository.getById("1")
-
-      expect(result).toEqual(mockDog)
-      expect(supabase.from).toHaveBeenCalledWith("Dogs")
-      expect(supabase.from("Dogs").select).toHaveBeenCalledWith("*")
-      expect(supabase.from("Dogs").select("*").eq).toHaveBeenCalledWith("id", "1")
+      expect(result).toEqual(savedDog)
     })
 
     test("should return null if dog is not found", async () => {
-      vi.mocked(supabase.from).mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue({ data: null, error: "Not found" }),
-          }),
-        }),
-      } as any)
-
       const result = await repository.getById("non-existent-id")
-
       expect(result).toBeNull()
     })
   })
 
   describe("existsByName", () => {
-    test("should return true if a dog with the given name exists", async () => {
-      vi.mocked(supabase.from).mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          ilike: vi.fn().mockResolvedValue({ data: [{ id: "1", name: "Buddy" }] }),
-        }),
-      } as any)
+    test("should return true if a dog with the name exists", async () => {
+      const input: CreateDogInput = { ...createDogFixture, name: "Buddy" }
+      await repository.save(input)
 
       const result = await repository.existsByName("Buddy")
 
       expect(result).toBe(true)
-      expect(supabase.from).toHaveBeenCalledWith("Dogs")
-      expect(supabase.from("Dogs").select).toHaveBeenCalledWith("*")
-      expect(supabase.from("Dogs").select("*").ilike).toHaveBeenCalledWith("name", "Buddy")
     })
 
-    test("should return false if no dog with the given name exists", async () => {
-      vi.mocked(supabase.from).mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          ilike: vi.fn().mockResolvedValue({ data: [] }),
-        }),
-      } as any)
+    test("should return true for case-insensitive match", async () => {
+      const input: CreateDogInput = { ...createDogFixture, name: "Buddy" }
+      await repository.save(input)
 
-      const result = await repository.existsByName("NonExistentName")
+      const result = await repository.existsByName("buddy")
+
+      expect(result).toBe(true)
+    })
+
+    test("should return false if no dog with the name exists", async () => {
+      const result = await repository.existsByName("NonExistent")
 
       expect(result).toBe(false)
+    })
+  })
+
+  describe("clear", () => {
+    test("should remove all dogs", async () => {
+      const input: CreateDogInput = createDogFixture
+      await repository.save(input)
+
+      repository.clear()
+      const result = await repository.getAll()
+
+      expect(result).toEqual([])
     })
   })
 })

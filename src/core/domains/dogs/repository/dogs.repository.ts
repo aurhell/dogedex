@@ -1,19 +1,18 @@
 import type { Dog, DogBreed, DogGender } from "../entity/dogs.entity"
 import type { CreateDogInput } from "../validation/dogs.schema"
-import { supabase } from "@/lib/supabase/supabaseClient"
 
 export interface DogRepository {
   save(dog: CreateDogInput): Promise<Dog>
   getAll(): Promise<Dog[]>
   getById(id: string): Promise<Dog | null>
-  // update(dog: Dog): Promise<Dog>
-  // delete(id: string): Promise<void>
   existsByName(name: string): Promise<boolean>
-  // getByBreed(breed: string): Promise<Dog[]>
 }
 
-//TODO: extends BaseRepository to be back-end agnostic
+/**
+ * In-memory implementation of DogRepository for testing purposes
+ */
 export class InMemoryDogRepository implements DogRepository {
+  private dogs: Map<string, Dog> = new Map()
 
   async save(dog: CreateDogInput): Promise<Dog> {
     const newDog: Dog = {
@@ -24,39 +23,30 @@ export class InMemoryDogRepository implements DogRepository {
       gender: dog.gender as DogGender,
       birthdate: dog.birthdate ? new Date(dog.birthdate) : null
     }
-    const result = await supabase.from("Dogs").insert(newDog)
-
-    return result.data as unknown as Dog
+    this.dogs.set(newDog.id, newDog)
+    return newDog
   }
 
   async getAll(): Promise<Dog[]> {
-    const data = await supabase.from("Dogs").select("*")
-    return data.data as Dog[]
+    return Array.from(this.dogs.values())
   }
-  // getById(id: string): Promise<Dog | null> {
-  //   throw new Error("Method not implemented.")
-  // }
-  // update(dog: Dog): Promise<Dog> {
-  //   throw new Error("Method not implemented.")
-  // }
-  // delete(id: string): Promise<void> {
-  //   throw new Error("Method not implemented.")
-  // }
 
   async getById(id: string): Promise<Dog | null> {
-    const { data, error } = await supabase.from("Dogs").select("*").eq("id", id).single()
-    if (error) {
-      // TODO: log error
-      return null
-    }
-    return data as Dog
+    return this.dogs.get(id) ?? null
   }
 
   async existsByName(name: string): Promise<boolean> {
-    const data = await supabase.from("Dogs").select("*").ilike("name", name)
-    return (data.data ?? []).length > 0
+    return Array.from(this.dogs.values()).some(
+      dog => dog.name.toLowerCase() === name.toLowerCase()
+    )
   }
-  // getByBreed(breed: string): Promise<Dog[]> {
-  //   throw new Error("Method not implemented.")
-  // }
+
+  // Helper methods for testing
+  clear(): void {
+    this.dogs.clear()
+  }
+
+  getDogs(): Dog[] {
+    return Array.from(this.dogs.values())
+  }
 }
