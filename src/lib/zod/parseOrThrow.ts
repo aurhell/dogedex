@@ -12,7 +12,6 @@ export function parseOrThrow<TOutput, TError extends Error>(
 
   if (!result.success) {
     const formatted = formatZodError(result.error)
-    console.error("Zod validation error:", formatted)
     throw new ErrorClass(formatted)
   }
 

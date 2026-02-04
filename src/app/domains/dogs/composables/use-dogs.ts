@@ -1,24 +1,33 @@
-import { useDogsStore } from "../stores/dogs.store"
-import { InMemoryDogRepository } from "@/core/domains/dogs/repository/dogs.repository"
-import { ref } from "vue"
-import { GetAllDogUseCase } from "@/core/domains/dogs/usecases/get-all-dog.usecase"
-import { GetDogByIdUseCase } from "@/core/domains/dogs/usecases/get-dog-by-id.usecase"
-import { DogNotFoundError } from "@/core/domains/dogs/validation/dogs.errors"
+/**
+ * Dogs Composable
+ *
+ * Responsibilities:
+ * - Orchestrating service calls
+ * - Managing loading/error states for the UI
+ * - Updating the store with fetched data
+ *
+ * NOT responsible for:
+ * - Business logic (delegated to use cases)
+ * - Direct repository access
+ */
 
-const getAllDogsUseCase = new GetAllDogUseCase(new InMemoryDogRepository())
-const getDogByIdUseCase = new GetDogByIdUseCase(new InMemoryDogRepository())
+import { useDogsStore } from "../stores/dogs.store"
+import { getDogService } from "../services/dog.service"
+import { ref } from "vue"
+import { DogNotFoundError } from "@/core/domains/dogs/validation/dogs.errors"
 
 export const useDogs = () => {
   const store = useDogsStore()
+  const dogService = getDogService()
   const errorMessage = ref("")
 
   const getAll = async () => {
     try {
       errorMessage.value = ""
-      const dogs = await getAllDogsUseCase.execute()
+      const dogs = await dogService.getAllDogs()
       store.dogs = dogs
     } catch (err) {
-      console.error(err)
+      console.error("Error fetching all dogs:", err)
       errorMessage.value = "Une erreur inconnue est survenue"
     }
   }
@@ -26,13 +35,12 @@ export const useDogs = () => {
   const getOne = async (id: string) => {
     try {
       errorMessage.value = ""
-      const dog = await getDogByIdUseCase.execute(id)
+      const dog = await dogService.getDogById(id)
       if (dog) {
         store.dog = dog
       }
-    }
-    catch (err) {
-      console.error(err)
+    } catch (err) {
+      console.error("Error fetching dog:", err)
       if (err instanceof DogNotFoundError) {
         errorMessage.value = "Chien introuvable"
       } else {
