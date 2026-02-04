@@ -10,8 +10,8 @@ describe("InMemoryDogRepository", () => {
     repository = new InMemoryDogRepository()
   })
 
-  describe("save", () => {
-    test("should save a new dog and return it with generated ID", async () => {
+  describe("Given a new dog to save", () => {
+    test("When I save the dog, Then it should be persisted with a generated ID", async () => {
       const input: CreateDogInput = createDogFixture
 
       const result = await repository.save(input)
@@ -26,7 +26,7 @@ describe("InMemoryDogRepository", () => {
       expect(typeof result.id).toBe("string")
     })
 
-    test("should store the dog in memory", async () => {
+    test("When I save the dog, Then it should be retrievable from the collection", async () => {
       const input: CreateDogInput = createDogFixture
 
       await repository.save(input)
@@ -37,13 +37,13 @@ describe("InMemoryDogRepository", () => {
     })
   })
 
-  describe("getAll", () => {
-    test("should return empty array when no dogs", async () => {
+  describe("Given a repository state", () => {
+    test("When I retrieve all dogs from an empty repository, Then it should return an empty array", async () => {
       const result = await repository.getAll()
       expect(result).toEqual([])
     })
 
-    test("should return all saved dogs", async () => {
+    test("When I retrieve all dogs after saving multiple dogs, Then all dogs should be returned", async () => {
       const input1: CreateDogInput = { ...createDogFixture, name: "Buddy" }
       const input2: CreateDogInput = { ...createDogFixture, name: "Lucy" }
 
@@ -58,8 +58,8 @@ describe("InMemoryDogRepository", () => {
     })
   })
 
-  describe("getById", () => {
-    test("should return a dog by ID", async () => {
+  describe("Given an existing dog", () => {
+    test("When I search by its ID, Then it should be returned", async () => {
       const input: CreateDogInput = createDogFixture
       const savedDog = await repository.save(input)
 
@@ -68,14 +68,14 @@ describe("InMemoryDogRepository", () => {
       expect(result).toEqual(savedDog)
     })
 
-    test("should return null if dog is not found", async () => {
+    test("When I search by a non-existent ID, Then it should return null", async () => {
       const result = await repository.getById("non-existent-id")
       expect(result).toBeNull()
     })
   })
 
-  describe("existsByName", () => {
-    test("should return true if a dog with the name exists", async () => {
+  describe("Given a dog name to check", () => {
+    test("When the name exists in the repository, Then it should return true", async () => {
       const input: CreateDogInput = { ...createDogFixture, name: "Buddy" }
       await repository.save(input)
 
@@ -84,7 +84,7 @@ describe("InMemoryDogRepository", () => {
       expect(result).toBe(true)
     })
 
-    test("should return true for case-insensitive match", async () => {
+    test("When the name exists with different case, Then it should return true", async () => {
       const input: CreateDogInput = { ...createDogFixture, name: "Buddy" }
       await repository.save(input)
 
@@ -93,15 +93,15 @@ describe("InMemoryDogRepository", () => {
       expect(result).toBe(true)
     })
 
-    test("should return false if no dog with the name exists", async () => {
+    test("When the name does not exist, Then it should return false", async () => {
       const result = await repository.existsByName("NonExistent")
 
       expect(result).toBe(false)
     })
   })
 
-  describe("clear", () => {
-    test("should remove all dogs", async () => {
+  describe("Given a repository with dogs", () => {
+    test("When I clear the repository, Then all dogs should be removed", async () => {
       const input: CreateDogInput = createDogFixture
       await repository.save(input)
 

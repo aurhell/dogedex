@@ -8,7 +8,6 @@ export class CreateDogUseCase {
   constructor(private dogRepo: DogRepository) {}
 
   async execute(dog: CreateDogInput): Promise<Dog> {
-    console.log("Creating dog with data:", dog)
     const data = parseOrThrow(CreateDogSchema, dog, DogValidationError)
 
     const alreadyExists = await this.dogRepo.existsByName(data.name)

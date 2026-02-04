@@ -1,4 +1,4 @@
-import type { Dog, DogBreed, DogGender } from "../entity/dogs.entity"
+import { Dog, type DogBreed, type DogGender } from "../entity/dogs.entity"
 import type { CreateDogInput } from "../validation/dogs.schema"
 
 export interface DogRepository {
@@ -15,14 +15,14 @@ export class InMemoryDogRepository implements DogRepository {
   private dogs: Map<string, Dog> = new Map()
 
   async save(dog: CreateDogInput): Promise<Dog> {
-    const newDog: Dog = {
-      ...dog,
+    const newDog = Dog.fromData({
       id: crypto.randomUUID(),
+      name: dog.name,
       photoUrl: dog.photoUrl,
       breed: dog.breed as DogBreed,
       gender: dog.gender as DogGender,
       birthdate: dog.birthdate ? new Date(dog.birthdate) : null
-    }
+    })
     this.dogs.set(newDog.id, newDog)
     return newDog
   }
